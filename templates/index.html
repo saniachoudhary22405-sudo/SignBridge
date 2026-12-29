@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SignBridge &mdash; AI-Powered Sign Language Communication Platform</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body data-model-available="{{ 'true' if model_available else 'false' }}" data-model-loaded="{{ 'true' if model_loaded else 'false' }}">
+    <div class="app-shell">
+        <!-- ================================================================
+             APPLICATION HEADER
+             ================================================================ -->
+        <header class="app-header">
+            <div class="brand">
+                <div class="brand-logo" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M18 11V6a2 2 0 0 0-4 0v5"/>
+                        <path d="M14 10V4a2 2 0 0 0-4 0v6"/>
+                        <path d="M10 10.5V6a2 2 0 0 0-4 0v8"/>
+                        <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>
+                    </svg>
+                </div>
+                <div class="brand-copy">
+                    <h1 class="brand-title">SignBridge</h1>
+                    <p class="brand-subtitle">AI-Powered Sign Language Communication Platform</p>
+                </div>
+            </div>
+
+            <nav class="nav-tabs" role="tablist" aria-label="SignBridge sections">
+                <button class="nav-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="panel-recognize" data-tab="recognize">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+                        <circle cx="12" cy="13" r="4"/>
+                    </svg>
+                    <span>Recognize</span>
+                </button>
+                <button class="nav-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-chat" data-tab="chat">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                    </svg>
+                    <span>Chat</span>
+                </button>
+                <button class="nav-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-video-call" data-tab="video-call">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polygon points="23 7 16 12 23 17 23 7"/>
+                        <rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
+                    </svg>
+                    <span>Video Call</span>
+                </button>
+            </nav>
+
+            <div class="header-actions">
+                <div class="status-pill is-online" id="connection-status-pill" title="Server connection status">
+                    <span class="status-dot"></span>
+                    <span class="status-text" id="connection-status-text">Online</span>
+                </div>
+                <button class="icon-btn" type="button" id="open-settings-btn" title="Settings" aria-label="Open settings">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="3"/>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <main>
+            <!-- ============================================================
+                 TAB 1: RECOGNIZE
+                 ============================================================ -->
+            <section class="tab-panel is-active" id="panel-recognize" role="tabpanel">
+                <div class="recognize-grid">
+                    <!-- Left: Live Webcam Stage -->
+                    <div class="card camera-card">
+                        <div class="card-header">
+                            <div class="card-title-group">
+                                <h2 class="card-title">Live Camera Feed</h2>
+                                <p class="card-subtitle">Real-time webcam view with hand landmark overlay</p>
+                            </div>
+                            <span class="phase-badge">MediaPipe &middot; Live</span>
+                        </div>
+
+                        <div class="video-stage">
+                            <div class="video-overlay-top">
+                                <div class="overlay-badge" id="camera-overlay-badge">
+                                    <span class="dot"></span>
+                                    <span id="camera-overlay-text">Camera Off</span>
+                                </div>
+                                <div class="overlay-badge" id="landmark-overlay-badge">
+                                    <span>Hand Landmarks: Standby</span>
+                                </div>
+                            </div>
+
+                            <video id="recognize-video" class="video-feed is-mirrored" autoplay playsinline muted></video>
+                            <canvas id="landmark-canvas" class="landmark-canvas"></canvas>
+
+                            <div class="video-placeholder" id="recognize-placeholder">
+                                <div class="video-placeholder-icon">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+                                        <circle cx="12" cy="13" r="4"/>
+                                    </svg>
+                                </div>
+                                <h3>Ready for live hand tracking</h3>
+                                <p>Click <strong>Start Recognition</strong> to activate live webcam &amp; MediaPipe single/dual-hand tracking. ML gesture classification runs when a trained model is loaded from <code>models/</code>.</p>
+                            </div>
+                        </div>
+
+                        <div class="camera-status-bar">
+                            <div class="detection-chips">
+                                <span class="chip" id="single-hand-chip">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0v5"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+                                    Single Hand: Idle
+                                </span>
+                                <span class="chip" id="dual-hand-chip">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                                    Dual Hand: Idle
+                                </span>
+                            </div>
+                            <span class="chip {{ 'is-success' if model_loaded else 'is-warning' }}" id="model-status-chip">
+                                {% if model_loaded %}
+                                    Model Loaded: {{ model_name }}
+                                {% elif model_available %}
+                                    Model Found (Load Error)
+                                {% else %}
+                                    No ML Model in models/
+                                {% endif %}
+                            </span>
+                        </div>
+
+                        <div class="model-notice" id="model-notice">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="12" r="10"/>
+                                <line x1="12" y1="16" x2="12" y2="12"/>
+                                <line x1="12" y1="8" x2="12.01" y2="8"/>
+                            </svg>
+                            <div id="model-notice-text" class="model-notice-body">
+                                {% if model_loaded %}
+                                    <strong>ML model active:</strong> <code>{{ model_name }}</code>. Real MediaPipe + model inference is enabled.
+                                {% elif model_available and model_load_error %}
+                                    <strong>Model load issue:</strong> {{ model_load_error }}
+                                {% else %}
+                                    <strong>Live tracking ready:</strong> Real MediaPipe single- and dual-hand landmarks work now. Drop a trained <code>.pkl</code> / <code>.joblib</code> model in <code>d:\SignBridge\models\</code> and click Reload Model to enable gesture classification (zero dummy outputs).
+                                {% endif %}
+                            </div>
+                            <button class="btn btn-outline btn-sm" type="button" id="reload-model-btn">Reload Model</button>
+                        </div>
+                    </div>
+
+                    <!-- Right: Recognition Output & Controls -->
+                    <div class="card recognition-panel">
+                        <div class="card-header" style="margin-bottom: 4px;">
+                            <div class="card-title-group">
+                                <h2 class="card-title">Translation Output</h2>
+                                <p class="card-subtitle">Gesture classification, confidence &amp; sentence builder</p>
+                            </div>
+                            <div class="status-pill is-neutral" id="recognition-status-pill">
+                                <span class="status-dot"></span>
+                                <span id="recognition-status-text">Idle</span>
+                            </div>
+                        </div>
+
+                        <div class="metric-row">
+                            <div class="metric-box">
+                                <span class="metric-label">Detected Gesture</span>
+                                <span class="metric-value is-placeholder" id="detected-gesture">&mdash;</span>
+                            </div>
+                            <div class="metric-box">
+                                <span class="metric-label">Recognized Word</span>
+                                <span class="metric-value is-placeholder" id="recognized-word">&mdash;</span>
+                            </div>
+                        </div>
+
+                        <div class="confidence-block">
+                            <div class="confidence-header">
+                                <span class="metric-label">Confidence Score</span>
+                                <span class="confidence-value" id="confidence-value">0%</span>
+                            </div>
+                            <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="confidence-bar-track">
+                                <div class="progress-fill" id="confidence-bar-fill"></div>
+                            </div>
+                            <div class="telemetry-row">
+                                <span id="stability-readout">Stability: Standby</span>
+                                <span id="latency-readout">Latency: &mdash;</span>
+                            </div>
+                        </div>
+
+                        <div class="sentence-box">
+                            <div class="sentence-header">
+                                <label class="metric-label" for="sentence-output">Sentence Output</label>
+                                <span class="char-count" id="sentence-word-count">0 words</span>
+                            </div>
+                            <textarea
+                                id="sentence-output"
+                                class="sentence-textarea"
+                                placeholder="Recognized words will form a sentence here. You can also type or edit text to test the Speak button."
+                            ></textarea>
+                        </div>
+
+                        <div class="control-grid">
+                            <button class="btn btn-primary" type="button" id="start-recognition-btn">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                                <span>Start Recognition</span>
+                            </button>
+                            <button class="btn btn-outline" type="button" id="stop-recognition-btn" disabled>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+                                <span>Stop Recognition</span>
+                            </button>
+                        </div>
+
+                        <div class="control-grid-secondary">
+                            <button class="btn btn-outline btn-sm" type="button" id="backspace-btn">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><line x1="18" y1="9" x2="12" y2="15"/><line x1="12" y1="9" x2="18" y2="15"/></svg>
+                                <span>Backspace</span>
+                            </button>
+                            <button class="btn btn-danger-soft btn-sm" type="button" id="clear-all-btn">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+                                <span>Clear All</span>
+                            </button>
+                            <button class="btn btn-soft btn-sm" type="button" id="speak-btn">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+                                <span>Speak</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ============================================================
+                 TAB 2: CHAT (Real-Time Socket.IO + SQLite)
+                 ============================================================ -->
+            <section class="tab-panel" id="panel-chat" role="tabpanel">
+                <!-- Auth Gate shown when user is signed out -->
+                <div class="auth-gate" id="chat-auth-gate">
+                    <div class="card auth-card">
+                        <div class="auth-brand-badge">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                            </svg>
+                        </div>
+                        <h2 class="auth-title">SignBridge Live Chat</h2>
+                        <p class="auth-subtitle">Sign in or create an account to send real-time messages and sign-language translations.</p>
+
+                        <div class="auth-tabs" role="tablist">
+                            <button type="button" class="auth-tab is-active" id="auth-tab-login" data-mode="login">Sign In</button>
+                            <button type="button" class="auth-tab" id="auth-tab-register" data-mode="register">Create Account</button>
+                        </div>
+
+                        <form id="chat-auth-form" class="auth-form" autocomplete="on">
+                            <div class="setting-field">
+                                <label class="setting-label" for="auth-username">Username</label>
+                                <input type="text" id="auth-username" class="text-input" placeholder="e.g. aarav" minlength="3" maxlength="24" required>
+                            </div>
+                            <div class="setting-field" id="auth-display-name-field" style="display: none;">
+                                <label class="setting-label" for="auth-display-name">Display Name</label>
+                                <input type="text" id="auth-display-name" class="text-input" placeholder="e.g. Aarav Mehta" maxlength="40">
+                            </div>
+                            <div class="setting-field">
+                                <label class="setting-label" for="auth-password">Password</label>
+                                <input type="password" id="auth-password" class="text-input" placeholder="Minimum 4 characters" minlength="4" required>
+                            </div>
+                            <div class="auth-error" id="auth-error" role="alert"></div>
+                            <button type="submit" class="btn btn-primary" id="auth-submit-btn" style="width: 100%;">Sign In</button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Live Chat Workspace shown when signed in -->
+                <div class="chat-layout" id="chat-workspace" style="display: none;">
+                    <!-- Left Sidebar -->
+                    <aside class="card chat-sidebar">
+                        <div class="user-profile-mini">
+                            <div class="user-meta">
+                                <div class="avatar" id="profile-avatar">
+                                    <span>YO</span>
+                                    <span class="presence-dot"></span>
+                                </div>
+                                <div style="min-width: 0;">
+                                    <div class="user-name" id="profile-display-name">Your Profile</div>
+                                    <div class="user-status-text" id="profile-username-text">Online</div>
+                                </div>
+                            </div>
+                            <button type="button" class="btn btn-outline btn-sm" id="chat-logout-btn" title="Sign out">Sign Out</button>
+                        </div>
+
+                        <div class="search-box">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="11" cy="11" r="8"/>
+                                <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                            </svg>
+                            <input type="search" id="chat-search-input" class="search-input" placeholder="Search users or messages...">
+                        </div>
+
+                        <div class="sidebar-section-label">
+                            <span>Conversations</span>
+                            <span id="conversation-count">0</span>
+                        </div>
+
+                        <div class="conversation-list" id="conversation-list" role="listbox" aria-label="Recent conversations"></div>
+                    </aside>
+
+                    <!-- Main Chat Window -->
+                    <div class="card chat-main">
+                        <div class="chat-header" id="chat-active-header" style="display: none;">
+                            <div class="user-meta">
+                                <div class="avatar is-teal" id="active-chat-avatar">
+                                    <span>--</span>
+                                    <span class="presence-dot is-offline" id="active-chat-dot"></span>
+                                </div>
+                                <div>
+                                    <div class="user-name" id="active-chat-name">Select a conversation</div>
+                                    <div class="user-status-text" id="active-chat-status">Offline</div>
+                                </div>
+                            </div>
+                            <div class="chat-header-actions">
+                                <span class="phase-badge" id="socket-status-badge">Connecting...</span>
+                                <button class="icon-btn" type="button" id="chat-quick-call-btn" title="Start video call">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <polygon points="23 7 16 12 23 17 23 7"/>
+                                        <rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
+                                    </svg>
+                                </button>
+                                <button class="btn btn-soft btn-sm" type="button" id="toggle-sign-drawer-btn">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0v5"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+                                    <span>Sign Input</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="chat-no-selection" id="chat-no-selection">
+                            <div class="video-placeholder-icon">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                                </svg>
+                            </div>
+                            <h3>Select a conversation to start chatting</h3>
+                            <p>Real-time messages are saved in SQLite and synced instantly via Socket.IO. Open a second browser window or incognito tab to create another user and test live messaging.</p>
+                        </div>
+
+                        <div class="chat-messages" id="chat-messages" aria-live="polite" style="display: none;"></div>
+
+                        <div class="typing-row" id="typing-indicator">
+                            <div class="typing-dots"><span></span><span></span><span></span></div>
+                            <span id="typing-text">typing...</span>
+                        </div>
+
+                        <!-- Collapsible Sign-to-Text Review Drawer -->
+                        <div class="sign-drawer" id="sign-drawer">
+                            <div class="sign-drawer-header">
+                                <span class="sign-drawer-title">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0v5"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+                                    Sign-to-Text Draft (Review before sending)
+                                </span>
+                                <span class="chip is-active">Never auto-sends</span>
+                            </div>
+                            <div class="sign-drawer-body">
+                                <input
+                                    type="text"
+                                    id="sign-draft-input"
+                                    class="sign-drawer-input"
+                                    placeholder="Recognized sentence appears here for review before sending..."
+                                >
+                                <button class="btn btn-outline btn-sm" type="button" id="pull-sentence-btn">Use Recognize Text</button>
+                                <button class="btn btn-primary btn-sm" type="button" id="send-sign-draft-btn">Send Sign Message</button>
+                            </div>
+                        </div>
+
+                        <!-- Composer -->
+                        <div class="chat-composer" id="chat-composer" style="display: none;">
+                            <div class="emoji-popover" id="emoji-popover" role="menu" aria-label="Emoji picker">
+                                <button type="button" class="emoji-btn">👋</button>
+                                <button type="button" class="emoji-btn">😊</button>
+                                <button type="button" class="emoji-btn">🙏</button>
+                                <button type="button" class="emoji-btn">👍</button>
+                                <button type="button" class="emoji-btn">💜</button>
+                                <button type="button" class="emoji-btn">🤝</button>
+                                <button type="button" class="emoji-btn">✨</button>
+                                <button type="button" class="emoji-btn">🎉</button>
+                                <button type="button" class="emoji-btn">✅</button>
+                                <button type="button" class="emoji-btn">🤟</button>
+                                <button type="button" class="emoji-btn">😄</button>
+                                <button type="button" class="emoji-btn">💬</button>
+                            </div>
+
+                            <div class="attachment-chip-row" id="attachment-chip-row"></div>
+
+                            <form class="composer-row" id="chat-composer-form">
+                                <button class="icon-btn" type="button" id="emoji-toggle-btn" title="Insert emoji" aria-label="Insert emoji">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+                                </button>
+                                <button class="icon-btn" type="button" id="attach-file-btn" title="Attach image or file" aria-label="Attach image or file">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+                                </button>
+                                <input type="file" id="attach-file-input" accept="image/*,.pdf,.txt,.doc,.docx,.csv" hidden>
+
+                                <input
+                                    type="text"
+                                    id="chat-message-input"
+                                    class="composer-input"
+                                    placeholder="Type a message or use Sign Input..."
+                                    autocomplete="off"
+                                >
+                                <button class="btn btn-primary" type="submit" id="send-message-btn">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                                    <span>Send</span>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ============================================================
+                 TAB 3: VIDEO CALL
+                 ============================================================ -->
+            <section class="tab-panel" id="panel-video-call" role="tabpanel">
+                <div class="call-grid">
+                    <!-- Left: Remote Video Stage & Local PiP -->
+                    <div class="card call-stage-card">
+                        <div class="card-header" style="margin-bottom: 0;">
+                            <div class="card-title-group">
+                                <h2 class="card-title">Video Call Studio</h2>
+                                <p class="card-subtitle">Peer-to-peer calling with live sign translation</p>
+                            </div>
+                            <div class="status-pill is-neutral" id="call-status-pill">
+                                <span class="status-dot"></span>
+                                <span id="call-status-text">Ready</span>
+                            </div>
+                        </div>
+
+                        <div class="remote-stage">
+                            <div class="video-overlay-top">
+                                <div class="overlay-badge" id="call-peer-badge">
+                                    <span class="dot"></span>
+                                    <span id="call-peer-text">Waiting for participant</span>
+                                </div>
+                                <span class="phase-badge">WebRTC &middot; Phase 5</span>
+                            </div>
+
+                            <div class="remote-placeholder" id="remote-placeholder">
+                                <div class="remote-avatar-ring">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                                        <circle cx="12" cy="7" r="4"/>
+                                    </svg>
+                                </div>
+                                <h3>No active call</h3>
+                                <p>Share your call code or enter another user's code on the right. Peer-to-peer WebRTC signaling connects in Phase 5.</p>
+                            </div>
+
+                            <div class="local-pip">
+                                <video id="call-local-video" class="is-mirrored" autoplay playsinline muted></video>
+                                <div class="local-pip-empty" id="call-local-empty">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M16 16v1a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2m5.66 0H14a2 2 0 0 1 2 2v3.34l1 1L23 7v10"/>
+                                        <line x1="1" y1="1" x2="23" y2="23"/>
+                                    </svg>
+                                    <span>Camera Off</span>
+                                </div>
+                                <span class="local-pip-label">You</span>
+                            </div>
+                        </div>
+
+                        <div class="call-controls">
+                            <button class="call-ctrl-btn" type="button" id="toggle-mic-btn" aria-pressed="false">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+                                <span id="toggle-mic-label">Mute</span>
+                            </button>
+                            <button class="call-ctrl-btn" type="button" id="toggle-call-cam-btn" aria-pressed="false">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+                                <span id="toggle-call-cam-label">Camera On</span>
+                            </button>
+                            <button class="call-ctrl-btn is-end" type="button" id="end-call-btn">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"/></svg>
+                                <span>End Call</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Right: Call Code & Live Signs Feed -->
+                    <div class="call-sidebar">
+                        <div class="card">
+                            <div class="card-header" style="margin-bottom: 12px;">
+                                <div class="card-title-group">
+                                    <h3 class="card-title">Your Call Code</h3>
+                                    <p class="card-subtitle">Share this code so someone can reach you</p>
+                                </div>
+                            </div>
+                            <div class="call-code-display">
+                                <span class="call-code-value" id="my-call-code">{{ initial_call_code }}</span>
+                                <div class="call-code-actions">
+                                    <button class="btn btn-outline btn-sm" type="button" id="refresh-code-btn" title="Generate new code" aria-label="Generate new call code">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                                    </button>
+                                    <button class="btn btn-soft btn-sm" type="button" id="copy-code-btn">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                                        <span>Copy</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-header" style="margin-bottom: 12px;">
+                                <div class="card-title-group">
+                                    <h3 class="card-title">Join a Call</h3>
+                                    <p class="card-subtitle">Enter another user's Call Code</p>
+                                </div>
+                            </div>
+                            <form class="join-call-form" id="join-call-form">
+                                <input
+                                    type="text"
+                                    id="join-code-input"
+                                    class="text-input"
+                                    placeholder="e.g. SB-7K4M-92"
+                                    maxlength="12"
+                                    autocomplete="off"
+                                >
+                                <button class="btn btn-primary" type="submit" id="start-call-btn">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                                    <span>Call</span>
+                                </button>
+                            </form>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-header" style="margin-bottom: 12px;">
+                                <div class="card-title-group">
+                                    <h3 class="card-title">Signs During the Call</h3>
+                                    <p class="card-subtitle">Live translated text messages</p>
+                                </div>
+                            </div>
+                            <div class="live-signs-feed" id="live-signs-feed">
+                                <div class="feed-empty">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                                    </svg>
+                                    <span>Translated sign language captions will appear here in real time during an active WebRTC call.</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- ====================================================================
+         SETTINGS MODAL
+         ==================================================================== -->
+    <div class="modal-backdrop" id="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h2 id="settings-title">SignBridge Settings</h2>
+                <button class="icon-btn" type="button" id="close-settings-btn" aria-label="Close settings">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="setting-field">
+                    <label class="setting-label" for="setting-display-name">Display Name</label>
+                    <input type="text" id="setting-display-name" class="text-input" value="Your Profile" maxlength="32">
+                </div>
+
+                <div class="setting-toggle-row">
+                    <div class="setting-toggle-copy">
+                        <strong>Mirror Webcam Video</strong>
+                        <small>Flip local camera horizontally for natural signing</small>
+                    </div>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="setting-mirror-video" checked>
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+
+                <div class="setting-field">
+                    <label class="setting-label" for="setting-confidence">
+                        Confidence Threshold
+                        <span id="setting-confidence-val">70%</span>
+                    </label>
+                    <input type="range" id="setting-confidence" class="range-input" min="40" max="95" value="70" step="5">
+                </div>
+
+                <div class="setting-field">
+                    <label class="setting-label" for="setting-speech-rate">
+                        Speech Rate (TTS)
+                        <span id="setting-speech-rate-val">1.0x</span>
+                    </label>
+                    <input type="range" id="setting-speech-rate" class="range-input" min="0.7" max="1.5" value="1.0" step="0.1">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline btn-sm" type="button" id="reset-settings-btn">Reset Defaults</button>
+                <button class="btn btn-primary btn-sm" type="button" id="save-settings-btn">Save Preferences</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+    <script src="{{ url_for('static', filename='js/socket.io.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
