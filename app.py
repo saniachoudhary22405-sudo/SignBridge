@@ -7,6 +7,7 @@ Phase 3: Flask + Flask-SocketIO server combining:
 - Safe image/file attachment uploads
 - pyttsx3 offline text-to-speech API
 """
+from src.main import app
 
 from __future__ import annotations
 
