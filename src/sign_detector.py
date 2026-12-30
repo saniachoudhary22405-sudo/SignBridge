@@ -96,6 +96,7 @@ class SignModelWrapper:
         self.model_name: Optional[str] = None
         self.model_path: Optional[Path] = None
         self.feature_dim: Optional[int] = None
+        self.feature_mode: str = "xyz"
         self.load_error: Optional[str] = None
         self.available_files: list[str] = []
         self.reload()
@@ -121,6 +122,7 @@ class SignModelWrapper:
         self.model_name = None
         self.model_path = None
         self.feature_dim = None
+        self.feature_mode = "xyz"
         self.load_error = None
         self.available_files = self.discover_files()
 
@@ -166,8 +168,10 @@ class SignModelWrapper:
             self.classes = [str(c) for c in classes] if classes is not None else None
             feat_dim = artifact.get("feature_dim")
             self.feature_dim = int(feat_dim) if feat_dim else None
+            self.feature_mode = str(artifact.get("feature_mode", "xyz")).lower()
         else:
             estimator = artifact
+            self.feature_mode = "xyz"
 
         if not hasattr(estimator, "predict"):
             raise ValueError("Loaded object does not implement predict().")
@@ -237,6 +241,7 @@ class SignModelWrapper:
             "model_name": self.model_name,
             "model_files": self.available_files,
             "feature_dim": self.feature_dim,
+            "feature_mode": self.feature_mode,
             "classes": self.classes or [],
             "load_error": self.load_error,
         }
@@ -249,11 +254,11 @@ class SignDetector:
         self,
         models_dir: Path,
         max_num_hands: int = 2,
-        min_detection_confidence: float = 0.6,
+        min_detection_confidence: float = 0.5,
         min_tracking_confidence: float = 0.5,
-        stability_window: int = 6,
-        stability_ratio: float = 0.67,
-        default_threshold: float = 0.70,
+        stability_window: int = 4,
+        stability_ratio: float = 0.75,
+        default_threshold: float = 0.65,
     ) -> None:
         self.models_dir = Path(models_dir)
         self.default_threshold = default_threshold
@@ -337,13 +342,20 @@ class SignDetector:
                 self._prediction_history.clear()
             else:
                 target_dim = self.model_wrapper.feature_dim or DUAL_HAND_DIM
-                features = build_feature_vector(hands_data, target_dim=target_dim)
+                if self.model_wrapper.feature_mode == "xy":
+                    full_vec = build_feature_vector(hands_data, target_dim=DUAL_HAND_DIM)
+                    features = full_vec.reshape(2, 21, 3)[..., :2].reshape(-1)
+                    if target_dim == 42:
+                        features = features[:42]
+                else:
+                    features = build_feature_vector(hands_data, target_dim=target_dim)
                 raw_label, raw_conf = self.model_wrapper.predict(features)
                 confidence = raw_conf
 
                 if raw_label is None or raw_conf < threshold:
                     status = "unknown_rejected"
-                    self._prediction_history.clear()
+                    if self._prediction_history:
+                        self._prediction_history.popleft()
                 else:
                     gesture = raw_label
                     self._prediction_history.append(raw_label)

@@ -347,24 +347,67 @@
                             <span id="typing-text">typing...</span>
                         </div>
 
-                        <!-- Collapsible Sign-to-Text Review Drawer -->
+                        <!-- Collapsible Embedded Sign-to-Text Studio (Phase 4) -->
                         <div class="sign-drawer" id="sign-drawer">
                             <div class="sign-drawer-header">
                                 <span class="sign-drawer-title">
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0v5"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
-                                    Sign-to-Text Draft (Review before sending)
+                                    Sign-to-Text Studio
                                 </span>
-                                <span class="chip is-active">Never auto-sends</span>
+                                <div class="sign-drawer-header-right">
+                                    <span class="chip is-active" id="chat-sign-hand-chip">Hands: Idle</span>
+                                    <span class="chip">Review before sending</span>
+                                    <button type="button" class="icon-btn" id="close-sign-drawer-btn" title="Close Sign Input" aria-label="Close Sign Input" style="width: 30px; height: 30px; border-radius: 9px;">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 15px; height: 15px;"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                                    </button>
+                                </div>
                             </div>
-                            <div class="sign-drawer-body">
-                                <input
-                                    type="text"
-                                    id="sign-draft-input"
-                                    class="sign-drawer-input"
-                                    placeholder="Recognized sentence appears here for review before sending..."
-                                >
-                                <button class="btn btn-outline btn-sm" type="button" id="pull-sentence-btn">Use Recognize Text</button>
-                                <button class="btn btn-primary btn-sm" type="button" id="send-sign-draft-btn">Send Sign Message</button>
+
+                            <div class="sign-studio-grid">
+                                <div class="sign-mini-stage">
+                                    <video id="chat-sign-video" class="video-feed is-mirrored" autoplay playsinline muted></video>
+                                    <canvas id="chat-landmark-canvas" class="landmark-canvas"></canvas>
+                                    <div class="sign-mini-placeholder" id="chat-sign-placeholder">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+                                            <circle cx="12" cy="13" r="4"/>
+                                        </svg>
+                                        <span>Click <strong>Start Camera</strong> to sign directly into this chat</span>
+                                    </div>
+                                    <div class="sign-mini-overlay">
+                                        <span class="overlay-badge" id="chat-sign-live-badge">
+                                            <span class="dot"></span>
+                                            <span id="chat-sign-live-text">Camera Off</span>
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div class="sign-studio-controls">
+                                    <div class="sign-live-readout">
+                                        <span class="sign-readout-pill">
+                                            Sign: <strong id="chat-sign-gesture">&mdash;</strong>
+                                        </span>
+                                        <span class="sign-readout-pill">
+                                            Confidence: <strong id="chat-sign-confidence">0%</strong>
+                                        </span>
+                                        <span class="sign-readout-pill" id="chat-sign-status">Standby</span>
+                                    </div>
+
+                                    <textarea
+                                        id="sign-draft-input"
+                                        class="sign-drawer-textarea"
+                                        placeholder="Recognized signs build your draft here. Review or edit carefully before clicking Send Sign Message..."
+                                    ></textarea>
+
+                                    <div class="sign-studio-actions">
+                                        <button class="btn btn-soft btn-sm" type="button" id="chat-sign-cam-btn">Start Camera</button>
+                                        <button class="btn btn-outline btn-sm" type="button" id="chat-sign-space-btn">Space</button>
+                                        <button class="btn btn-outline btn-sm" type="button" id="chat-sign-backspace-btn">Backspace</button>
+                                        <button class="btn btn-outline btn-sm" type="button" id="chat-sign-clear-btn">Clear</button>
+                                        <button class="btn btn-outline btn-sm" type="button" id="pull-sentence-btn">Use Recognize Text</button>
+                                        <button class="btn btn-primary btn-sm" type="button" id="send-sign-draft-btn">Send Sign Message</button>
+                                    </div>
+                                </div>
                             </div>
                         </div>
 

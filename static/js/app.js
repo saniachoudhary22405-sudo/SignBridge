@@ -37,9 +37,15 @@
         settings: loadSettings(),
         recognizeStream: null,
         callStream: null,
+        chatSignStream: null,
         isRecognizing: false,
+        isChatSigning: false,
         frameLoopTimer: null,
         frameInFlight: false,
+        chatFrameTimer: null,
+        chatFrameInFlight: false,
+        chatLastToken: null,
+        chatLastTokenAt: 0,
         captureCanvas: document.createElement('canvas'),
         isMicMuted: false,
         isCallCamOn: false,
@@ -152,6 +158,9 @@
             panel.classList.toggle('is-active', panel.id === `panel-${tabName}`);
         });
 
+        if (tabName !== 'chat' && state.isChatSigning) {
+            stopChatSignCamera();
+        }
         if (updateHash) {
             history.replaceState(null, '', `#${tabName}`);
         }
@@ -197,7 +206,7 @@
         if (profileNameEl) profileNameEl.textContent = displayName;
         if (profileAvatarEl) profileAvatarEl.textContent = getInitials(displayName);
 
-        document.querySelectorAll('#recognize-video, #call-local-video').forEach((video) => {
+        document.querySelectorAll('#recognize-video, #call-local-video, #chat-sign-video').forEach((video) => {
             video.classList.toggle('is-mirrored', Boolean(state.settings.mirrorVideo));
         });
 
@@ -318,16 +327,20 @@
         }
     }
 
-    function clearLandmarkCanvas() {
-        const canvas = document.getElementById('landmark-canvas');
+    function clearCanvasElement(canvasId) {
+        const canvas = document.getElementById(canvasId);
         if (!canvas) return;
         const ctx = canvas.getContext('2d');
         if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
 
-    function drawHandLandmarks(hands) {
-        const video = document.getElementById('recognize-video');
-        const canvas = document.getElementById('landmark-canvas');
+    function clearLandmarkCanvas() {
+        clearCanvasElement('landmark-canvas');
+    }
+
+    function drawHandLandmarksOn(videoId, canvasId, hands) {
+        const video = document.getElementById(videoId);
+        const canvas = document.getElementById(canvasId);
         if (!video || !canvas) return;
 
         const rect = canvas.getBoundingClientRect();
@@ -362,7 +375,7 @@
             const pts = (hand.landmarks || []).map(mapPoint);
             if (pts.length !== 21) return;
 
-            ctx.lineWidth = 2.5 * dpr;
+            ctx.lineWidth = 2.4 * dpr;
             ctx.strokeStyle = 'rgba(104, 84, 217, 0.92)';
             ctx.lineCap = 'round';
             HAND_CONNECTIONS.forEach(([a, b]) => {
@@ -374,14 +387,18 @@
 
             pts.forEach(([x, y], idx) => {
                 ctx.beginPath();
-                ctx.arc(x, y, (idx === 0 ? 5.5 : 4.2) * dpr, 0, Math.PI * 2);
+                ctx.arc(x, y, (idx === 0 ? 5.2 : 4.0) * dpr, 0, Math.PI * 2);
                 ctx.fillStyle = '#8B7CF6';
                 ctx.fill();
-                ctx.lineWidth = 1.6 * dpr;
+                ctx.lineWidth = 1.5 * dpr;
                 ctx.strokeStyle = '#FFFFFF';
                 ctx.stroke();
             });
         });
+    }
+
+    function drawHandLandmarks(hands) {
+        drawHandLandmarksOn('recognize-video', 'landmark-canvas', hands);
     }
 
     function applyRecognitionResult(data) {
@@ -575,6 +592,7 @@
             showToast('Webcam API is unavailable in this browser context.', 'warning');
             return;
         }
+        if (state.isChatSigning) stopChatSignCamera();
 
         try {
             const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
@@ -1190,6 +1208,190 @@
         showToast(`Signed in as ${user.display_name}`, 'success');
     }
 
+    /* ------------------------------------------------------------------------
+       Phase 4: Embedded Sign-to-Text Camera Studio inside Chat Drawer
+       ------------------------------------------------------------------------ */
+
+    function appendSignTokenToDraft(token) {
+        const draftInput = document.getElementById('sign-draft-input');
+        if (!draftInput || !token) return;
+
+        const clean = String(token).trim();
+        if (!clean) return;
+
+        const now = Date.now();
+        if (state.chatLastToken === clean && now - state.chatLastTokenAt < 1400) {
+            return;
+        }
+        state.chatLastToken = clean;
+        state.chatLastTokenAt = now;
+
+        const current = draftInput.value;
+        if (clean.length === 1) {
+            // Single letter/digit signs concatenate cleanly into words (e.g. H-E-L-L-O).
+            draftInput.value = current + clean;
+        } else {
+            // Multi-character word signs separate with spaces.
+            draftInput.value = current && !current.endsWith(' ') ? `${current} ${clean}` : current + clean;
+        }
+    }
+
+    function applyChatSignResult(data) {
+        drawHandLandmarksOn('chat-sign-video', 'chat-landmark-canvas', data.hands || []);
+
+        const handChip = document.getElementById('chat-sign-hand-chip');
+        const gestureEl = document.getElementById('chat-sign-gesture');
+        const confEl = document.getElementById('chat-sign-confidence');
+        const statusEl = document.getElementById('chat-sign-status');
+
+        const handCount = Number(data.hand_count || 0);
+        const handMode = data.hand_mode || 'none';
+        if (handChip) {
+            if (handCount === 0) handChip.textContent = 'Hands: None';
+            else if (handMode === 'dual') handChip.textContent = `Hands: Dual (${handCount})`;
+            else handChip.textContent = `Hands: Single (${data.hands[0]?.handedness || '1'})`;
+        }
+
+        if (gestureEl) gestureEl.textContent = data.gesture || '\u2014';
+        if (confEl) confEl.textContent = `${Math.round(Number(data.confidence || 0) * 100)}%`;
+
+        if (statusEl) {
+            const labelMap = {
+                tracking_only_no_model: 'Tracking (No Model)',
+                no_model: 'Model Required',
+                no_hand: 'Show Hand',
+                unknown_rejected: 'Low Confidence',
+                stabilizing: 'Stabilizing...',
+                recognized: 'Added to Draft',
+            };
+            statusEl.textContent = labelMap[data.status] || 'Active';
+        }
+
+        // Append ONLY temporally stabilized, high-confidence words/letters to the review draft.
+        // Never auto-send!
+        if (data.status === 'recognized' && data.word) {
+            appendSignTokenToDraft(data.word);
+        }
+    }
+
+    async function sendChatSignFrame() {
+        if (!state.isChatSigning || state.chatFrameInFlight) return;
+        const video = document.getElementById('chat-sign-video');
+        if (!video || !video.videoWidth || !video.videoHeight) {
+            scheduleNextChatFrame(150);
+            return;
+        }
+
+        const maxW = 420;
+        const ratio = Math.min(1, maxW / video.videoWidth);
+        const capW = Math.round(video.videoWidth * ratio);
+        const capH = Math.round(video.videoHeight * ratio);
+        state.captureCanvas.width = capW;
+        state.captureCanvas.height = capH;
+
+        const ctx = state.captureCanvas.getContext('2d');
+        if (!ctx) return;
+        ctx.drawImage(video, 0, 0, capW, capH);
+        const dataUrl = state.captureCanvas.toDataURL('image/jpeg', 0.72);
+
+        state.chatFrameInFlight = true;
+        try {
+            const res = await fetch('/api/recognize/frame', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    image: dataUrl,
+                    threshold: Number(state.settings.confidenceThreshold || 70) / 100,
+                    append_to_sentence: false,
+                }),
+            });
+            if (res.ok && state.isChatSigning) {
+                const result = await res.json();
+                if (result.ok) applyChatSignResult(result);
+            }
+        } catch {
+            // Keep studio responsive on transient frame hiccups.
+        } finally {
+            state.chatFrameInFlight = false;
+            scheduleNextChatFrame(130);
+        }
+    }
+
+    function scheduleNextChatFrame(delayMs) {
+        if (!state.isChatSigning) return;
+        window.clearTimeout(state.chatFrameTimer);
+        state.chatFrameTimer = window.setTimeout(sendChatSignFrame, delayMs);
+    }
+
+    async function startChatSignCamera() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            showToast('Webcam API is unavailable in this browser context.', 'warning');
+            return;
+        }
+        // Release Recognize tab camera first to prevent Windows device lock conflicts.
+        if (state.isRecognizing) stopRecognizeCamera();
+
+        const video = document.getElementById('chat-sign-video');
+        const placeholder = document.getElementById('chat-sign-placeholder');
+        const badge = document.getElementById('chat-sign-live-badge');
+        const badgeText = document.getElementById('chat-sign-live-text');
+        const camBtn = document.getElementById('chat-sign-cam-btn');
+
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+            state.chatSignStream = stream;
+            state.isChatSigning = true;
+            state.chatLastToken = null;
+            state.chatLastTokenAt = 0;
+
+            if (video) {
+                video.srcObject = stream;
+                video.classList.add('is-visible');
+                video.classList.toggle('is-mirrored', Boolean(state.settings.mirrorVideo));
+            }
+            if (placeholder) placeholder.style.display = 'none';
+            badge?.classList.add('is-live');
+            if (badgeText) badgeText.textContent = 'Camera Active';
+            if (camBtn) camBtn.textContent = 'Stop Camera';
+
+            scheduleNextChatFrame(180);
+        } catch (err) {
+            showToast(`Could not access webcam: ${err.message || 'Permission denied'}`, 'warning');
+        }
+    }
+
+    function stopChatSignCamera() {
+        window.clearTimeout(state.chatFrameTimer);
+        state.chatFrameTimer = null;
+        state.isChatSigning = false;
+
+        if (state.chatSignStream) {
+            state.chatSignStream.getTracks().forEach((track) => track.stop());
+            state.chatSignStream = null;
+        }
+
+        clearCanvasElement('chat-landmark-canvas');
+
+        const video = document.getElementById('chat-sign-video');
+        const placeholder = document.getElementById('chat-sign-placeholder');
+        const badge = document.getElementById('chat-sign-live-badge');
+        const badgeText = document.getElementById('chat-sign-live-text');
+        const camBtn = document.getElementById('chat-sign-cam-btn');
+        const handChip = document.getElementById('chat-sign-hand-chip');
+        const statusEl = document.getElementById('chat-sign-status');
+
+        if (video) {
+            video.srcObject = null;
+            video.classList.remove('is-visible');
+        }
+        if (placeholder) placeholder.style.display = 'flex';
+        badge?.classList.remove('is-live');
+        if (badgeText) badgeText.textContent = 'Camera Off';
+        if (camBtn) camBtn.textContent = 'Start Camera';
+        if (handChip) handChip.textContent = 'Hands: Idle';
+        if (statusEl) statusEl.textContent = 'Standby';
+    }
+
     async function initChatTab() {
         // Auth mode tabs
         const loginTab = document.getElementById('auth-tab-login');
@@ -1252,6 +1454,7 @@
         });
 
         document.getElementById('chat-logout-btn')?.addEventListener('click', async () => {
+            if (state.isChatSigning) stopChatSignCamera();
             disconnectSocket();
             await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
             state.currentUser = null;
@@ -1340,14 +1543,55 @@
             }
         });
 
-        // Sign-to-Text inline review drawer
+        // Embedded Sign-to-Text Studio (Phase 4 — review before sending, never auto-sends)
         const signDrawer = document.getElementById('sign-drawer');
         const toggleDrawerBtn = document.getElementById('toggle-sign-drawer-btn');
+        const closeDrawerBtn = document.getElementById('close-sign-drawer-btn');
+        const camBtn = document.getElementById('chat-sign-cam-btn');
+        const spaceBtn = document.getElementById('chat-sign-space-btn');
+        const backspaceBtn = document.getElementById('chat-sign-backspace-btn');
+        const clearBtn = document.getElementById('chat-sign-clear-btn');
         const pullSentenceBtn = document.getElementById('pull-sentence-btn');
         const sendSignBtn = document.getElementById('send-sign-draft-btn');
         const signDraftInput = document.getElementById('sign-draft-input');
 
-        toggleDrawerBtn?.addEventListener('click', () => signDrawer?.classList.toggle('is-open'));
+        toggleDrawerBtn?.addEventListener('click', () => {
+            const willOpen = !signDrawer?.classList.contains('is-open');
+            signDrawer?.classList.toggle('is-open', willOpen);
+            if (!willOpen && state.isChatSigning) stopChatSignCamera();
+        });
+
+        closeDrawerBtn?.addEventListener('click', () => {
+            if (state.isChatSigning) stopChatSignCamera();
+            signDrawer?.classList.remove('is-open');
+        });
+
+        camBtn?.addEventListener('click', () => {
+            if (state.isChatSigning) stopChatSignCamera();
+            else startChatSignCamera();
+        });
+
+        spaceBtn?.addEventListener('click', () => {
+            if (!signDraftInput) return;
+            if (signDraftInput.value && !signDraftInput.value.endsWith(' ')) {
+                signDraftInput.value += ' ';
+            }
+            signDraftInput.focus();
+        });
+
+        backspaceBtn?.addEventListener('click', () => {
+            if (!signDraftInput) return;
+            signDraftInput.value = signDraftInput.value.slice(0, -1);
+            signDraftInput.focus();
+        });
+
+        clearBtn?.addEventListener('click', () => {
+            if (!signDraftInput) return;
+            signDraftInput.value = '';
+            state.chatLastToken = null;
+            state.chatLastTokenAt = 0;
+            signDraftInput.focus();
+        });
 
         pullSentenceBtn?.addEventListener('click', () => {
             const recognized = document.getElementById('sentence-output')?.value.trim() || '';
@@ -1363,11 +1607,14 @@
             if (!signDraftInput) return;
             const draft = signDraftInput.value.trim();
             if (!draft) {
-                showToast('Enter or pull a translated sentence to send.', 'warning');
+                showToast('Sign or enter a translated message to send.', 'warning');
                 return;
             }
             await sendChatMessage(draft, true);
             signDraftInput.value = '';
+            state.chatLastToken = null;
+            state.chatLastTokenAt = 0;
+            if (state.isChatSigning) stopChatSignCamera();
             signDrawer?.classList.remove('is-open');
             showToast('Sent with "Translated from Sign Language" label.', 'success');
         });
@@ -1420,6 +1667,7 @@
             showToast('Webcam API is unavailable in this browser context.', 'warning');
             return;
         }
+        if (state.isChatSigning) stopChatSignCamera();
 
         try {
             const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });

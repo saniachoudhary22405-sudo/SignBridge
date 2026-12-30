@@ -1418,10 +1418,10 @@ select:focus-visible {
     40% { transform: translateY(-4px); opacity: 1; }
 }
 
-/* Sign-to-Text Inline Drawer */
+/* Sign-to-Text Embedded Studio Drawer (Phase 4) */
 .sign-drawer {
     display: none;
-    padding: 14px 20px;
+    padding: 14px 18px;
     background: var(--soft-lavender);
     border-top: 1px solid var(--border-strong);
     gap: 12px;
@@ -1430,6 +1430,7 @@ select:focus-visible {
 
 .sign-drawer.is-open {
     display: flex;
+    animation: fadeSlideIn 0.2s ease;
 }
 
 .sign-drawer-header {
@@ -1437,6 +1438,14 @@ select:focus-visible {
     align-items: center;
     justify-content: space-between;
     gap: 10px;
+    flex-wrap: wrap;
+}
+
+.sign-drawer-header-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
 }
 
 .sign-drawer-title {
@@ -1453,20 +1462,127 @@ select:focus-visible {
     height: 17px;
 }
 
-.sign-drawer-body {
-    display: flex;
-    gap: 10px;
+.sign-studio-grid {
+    display: grid;
+    grid-template-columns: 228px minmax(0, 1fr);
+    gap: 14px;
     align-items: stretch;
 }
 
-.sign-drawer-input {
+.sign-mini-stage {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    background: linear-gradient(145deg, #EDE9FF 0%, #DFD9FC 100%);
+    border: 1px solid var(--border-strong);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.sign-mini-placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 6px;
+    padding: 14px;
+    font-size: 0.74rem;
+    color: var(--text-secondary);
+}
+
+.sign-mini-placeholder svg {
+    width: 24px;
+    height: 24px;
+    color: var(--primary-purple);
+}
+
+.sign-mini-overlay {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 4;
+    pointer-events: none;
+}
+
+.sign-mini-overlay .overlay-badge {
+    padding: 4px 9px;
+    font-size: 0.68rem;
+}
+
+.sign-studio-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    min-width: 0;
+}
+
+.sign-live-readout {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+}
+
+.sign-readout-pill {
+    padding: 4px 10px;
+    border-radius: var(--radius-pill);
+    background: #FFFFFF;
+    border: 1px solid var(--border-color);
+    font-size: 0.73rem;
+    color: var(--text-secondary);
+}
+
+.sign-readout-pill strong {
+    color: var(--primary-purple);
+    font-weight: 700;
+}
+
+.sign-drawer-textarea {
+    width: 100%;
     flex: 1;
-    padding: 10px 13px;
+    min-height: 68px;
+    max-height: 110px;
+    resize: vertical;
+    padding: 10px 12px;
     border-radius: var(--radius-md);
     border: 1px solid var(--border-strong);
     background: #FFFFFF;
-    font-size: 0.86rem;
+    font-size: 0.87rem;
+    line-height: 1.45;
     color: var(--text-primary);
+}
+
+.sign-drawer-textarea:focus {
+    outline: none;
+    border-color: var(--primary-lavender);
+    box-shadow: 0 0 0 3px rgba(139, 124, 246, 0.14);
+}
+
+.sign-studio-actions {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+}
+
+.sign-studio-actions .btn-primary {
+    margin-left: auto;
+}
+
+@media (max-width: 860px) {
+    .sign-studio-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .sign-mini-stage {
+        max-width: 280px;
+    }
+
+    .sign-studio-actions .btn-primary {
+        margin-left: 0;
+    }
 }
 
 /* Chat Composer */

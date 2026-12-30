@@ -161,7 +161,7 @@ def create_app(db_path: Optional[Path] = None) -> tuple[Flask, SocketIO]:
             {
                 "status": "online",
                 "app": "SignBridge",
-                "phase": 3,
+                "phase": 4,
                 "model_available": status["model_available"],
                 "model_loaded": status["model_loaded"],
                 "model_name": status["model_name"],
@@ -177,6 +177,7 @@ def create_app(db_path: Optional[Path] = None) -> tuple[Flask, SocketIO]:
                     "mediapipe_tracking": True,
                     "ml_recognition": status["model_loaded"],
                     "realtime_chat": True,
+                    "sign_to_chat": True,
                     "webrtc_video": False,
                 },
             }
@@ -511,8 +512,13 @@ def create_app(db_path: Optional[Path] = None) -> tuple[Flask, SocketIO]:
         except (TypeError, ValueError):
             threshold_val = None
 
+        append_to_sentence = bool(payload.get("append_to_sentence", True))
         detector = get_detector()
-        result = detector.process_frame(frame, confidence_threshold=threshold_val)
+        result = detector.process_frame(
+            frame,
+            confidence_threshold=threshold_val,
+            append_to_sentence=append_to_sentence,
+        )
         return jsonify(result)
 
     @app.route("/api/recognize/reset", methods=["POST"])
@@ -587,6 +593,6 @@ if __name__ == "__main__":
         host="127.0.0.1",
         port=5000,
         debug=True,
-        use_reloader=True,
+        use_reloader=False,
         allow_unsafe_werkzeug=True,
     )
